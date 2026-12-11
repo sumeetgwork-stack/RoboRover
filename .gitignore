@@ -1,0 +1,23 @@
+# Python & Virtual Environments
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Local SQLite database & logs
+*.db
+*.db-journal
+*.log
+
+# Bundled / duplicate archives & temporary RPi staging
+*.zip
+extracted_mine_rescue/
+extracted_roborover/
+rpi_upload/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

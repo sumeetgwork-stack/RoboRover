@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Robo Rover — Industrial Mine Safety & Multi-Hazard Surveillance Console</title>
+    <link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.15.4/css/all.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+</head>
+<body>
+
+    <!-- Main Viewport (Fixed 100vh, Industrial SCADA Console) -->
+    <div class="app-container">
+
+        <!-- ============================================================ -->
+        <!-- TOP COMMAND HEADER BAR                                       -->
+        <!-- ============================================================ -->
+        <header class="header">
+            <div class="header-left">
+                <div class="header-logo-icon">
+                    <i class="fas fa-shield-alt"></i>
+                </div>
+                <div class="header-title-group">
+                    <h1 class="header-title" id="pageTitle">
+                        ROBO ROVER <span class="accent">COMMAND CONSOLE</span>
+                    </h1>
+                    <span class="header-subtitle">UNDERGROUND MINE SURVEILLANCE &amp; MULTI-HAZARD PREDICTION</span>
+                </div>
+            </div>
+
+            <!-- Header Center: Hardware Status Ribbon & Clock -->
+            <div class="header-center">
+                <div class="hw-status-ribbon">
+                    <div class="hw-indicator sim" id="hwMode">
+                        <span class="status-dot"></span>
+                        <span id="txtHwMode">SIMULATION (normal)</span>
+                    </div>
+                    <div class="hw-indicator offline" id="hwCommMode">
+                        <span class="status-dot"></span>
+                        <span id="txtHwCommMode">LINK: STANDBY</span>
+                    </div>
+                    <div class="hw-indicator offline" id="hwArduino">
+                        <span class="status-dot"></span>
+                        <span id="txtHwArduino">LoRa: Standby</span>
+                    </div>
+                    <div class="hw-indicator offline" id="hwLidar">
+                        <span class="status-dot"></span>
+                        <span id="txtHwLidar">LiDAR: Standby</span>
+                    </div>
+                    <div class="hw-indicator offline" id="hwCamera">
+                        <span class="status-dot"></span>
+                        <span id="txtHwCamera">Cam: Standby</span>
+                    </div>
+                </div>
+
+                <div class="clock-display">
+                    <i class="far fa-clock"></i>
+                    <span id="headerTime">--:--:--</span>
+                </div>
+            </div>
+
+            <!-- Header Right: Battery, Global Risk & Controls -->
+            <div class="header-right">
+                <div class="battery-indicator">
+                    <i class="fas fa-battery-three-quarters"></i>
+                    <span id="batteryVal">12.0V</span>
+                    <div class="battery-bar-wrap">
+                        <div class="battery-bar-fill" id="batteryFill"></div>
+                    </div>
+                </div>
+
+                <div class="global-risk-badge" id="riskBadge">
+                    <i class="fas fa-check-circle" id="riskIcon"></i>
+                    <span id="riskText">SAFE</span>
+                </div>
+
+                <button class="btn-panel-toggle" id="btnSidebarToggle" onclick="toggleSidebar()" title="Toggle Controls &amp; Alerts Panel">
+                    <i class="fas fa-sliders-h"></i>
+                    <span>Controls &amp; Alerts</span>
+                    <span class="alert-counter-badge" id="sidebarAlertBadge" style="display:none;">0</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- ============================================================ -->
+        <!-- MAIN MONITORING LAYOUT (1728 x 900 Optimized)               -->
+        <!-- ============================================================ -->
+        <main class="main-layout">
+
+            <!-- ===================== UPPER SECTION ===================== -->
+            <section class="upper-row">
+
+                <!-- ---------------------------------------------------- -->
+                <!-- LEFT COLUMN: ATMOSPHERIC INSTRUMENTS                 -->
+                <!-- ---------------------------------------------------- -->
+                <aside class="column-atmospheric">
+
+                    <!-- Instrument 1: Temperature -->
+                    <div class="instrument-card" id="cardTemp">
+                        <div class="instrument-top">
+                            <div class="instrument-label-group">
+                                <span class="instrument-label"><i class="fas fa-thermometer-half"></i> Temperature</span>
+                                <span class="instrument-sub">DHT22 / BME280 Ambient</span>
+                            </div>
+                            <span class="status-chip normal" id="statusTemp">NORMAL</span>
+                        </div>
+
+                        <div class="instrument-middle">
+                            <div class="instrument-readout">
+                                <span class="readout-val" id="temperature">--</span>
+                                <span class="readout-unit">°C</span>
+                            </div>
+                            <div class="scada-gauge-box">
+                                <svg class="scada-gauge-svg" viewBox="0 0 160 85">
+                                    <path class="gauge-track" d="M 25 75 A 55 55 0 0 1 135 75" />
+                                    <path class="gauge-zone-warn" d="M 103 33 A 55 55 0 0 1 135 75" />
+                                    <path class="gauge-bar state-normal" id="fillTemp" d="M 25 75 A 55 55 0 0 1 135 75" stroke-dasharray="172.8" stroke-dashoffset="172.8" />
+                                    <line class="gauge-needle" id="needleTemp" x1="80" y1="75" x2="80" y2="28" />
+                                    <circle class="gauge-pivot" cx="80" cy="75" r="4" />
+                                </svg>
+                            </div>
+                        </div>
+
+                        <div class="instrument-footer">
+                            <span>Range: 0°C — 60°C</span>
+                            <span>Limit: &gt;35.0°C</span>
+                        </div>
+                    </div>
+
+                    <!-- Instrument 2: Humidity -->
+                    <div class="instrument-card" id="cardHum">
+                        <div class="instrument-top">
+                            <div class="instrument-label-group">
+                                <span class="instrument-label"><i class="fas fa-tint"></i> Relative Humidity</span>
+                                <span class="instrument-sub">Atmospheric Moisture</span>
+                            </div>
+                            <span class="status-chip normal" id="statusHum">NORMAL</span>
+                        </div>
+
+                        <div class="instrument-middle">
+                            <div class="instrument-readout">
+                                <span class="readout-val" id="humidity">--</span>
+                                <span class="readout-unit">% RH</span>
+                            </div>
+                            <div class="scada-gauge-box">
+                                <svg class="scada-gauge-svg" viewBox="0 0 160 85">
+                                    <path class="gauge-track" d="M 25 75 A 55 55 0 0 1 135 75" />
+                                    <path class="gauge-zone-warn" d="M 112 40 A 55 55 0 0 1 135 75" />
+                                    <path class="gauge-bar state-normal" id="fillHum" d="M 25 75 A 55 55 0 0 1 135 75" stroke-dasharray="172.8" stroke-dashoffset="172.8" />
+                                    <line class="gauge-needle" id="needleHum" x1="80" y1="75" x2="80" y2="28" />
+                                    <circle class="gauge-pivot" cx="80" cy="75" r="4" />
+                                </svg>
+                            </div>
+                        </div>
+
+                        <div class="instrument-footer">
+                            <span>Range: 0% — 100%</span>
+                            <span>Limit: &gt;80.0%</span>
+                        </div>
+                    </div>
+
+                    <!-- Instrument 3: Barometric Pressure -->
+                    <div class="instrument-card" id="cardPress">
+                        <div class="instrument-top">
+                            <div class="instrument-label-group">
+                                <span class="instrument-label"><i class="fas fa-compress-arrows-alt"></i> Barometric Pressure</span>
+                                <span class="instrument-sub">Mine Tunnel Atmospheric Head</span>
+                            </div>
+                            <span class="status-chip normal" id="statusPress">NOMINAL</span>
+                        </div>
+
+                        <div class="instrument-middle">
+                            <div class="instrument-readout">
+                                <span class="readout-val" id="pressure">1013</span>
+                                <span class="readout-unit">hPa</span>
+                            </div>
+                            <div class="scada-gauge-box">
+                                <svg class="scada-gauge-svg" viewBox="0 0 160 85">
+                                    <path class="gauge-track" d="M 25 75 A 55 55 0 0 1 135 75" />
+                                    <path class="gauge-zone-warn" d="M 118 48 A 55 55 0 0 1 135 75" />
+                                    <path class="gauge-bar state-normal" id="fillPress" d="M 25 75 A 55 55 0 0 1 135 75" stroke-dasharray="172.8" stroke-dashoffset="172.8" />
+                                    <line class="gauge-needle" id="needlePress" x1="80" y1="75" x2="80" y2="28" />
+                                    <circle class="gauge-pivot" cx="80" cy="75" r="4" />
+                                </svg>
+                            </div>
+                        </div>
+
+                        <div class="instrument-footer">
+                            <span>Nominal: 900 — 1100 hPa</span>
+                            <span>Limit: &lt;970 / &gt;1050</span>
+                        </div>
+                    </div>
+
+                </aside>
+
+                <!-- ---------------------------------------------------- -->
+                <!-- CENTER COLUMN: CAMERA & CENTRAL HAZARD ANNUNCIATOR   -->
+                <!-- ---------------------------------------------------- -->
+                <section class="column-center">
+
+                    <!-- Camera Feed Panel with Soft Faded Edges -->
+                    <div class="camera-main-panel">
+                        <!-- Minimalist Camera HUD -->
+                        <div class="camera-header-hud">
+                            <div class="camera-hud-left">
+                                <span class="camera-live-pill" id="cameraLiveTag">
+                                    <span class="live-dot"></span> LIVE OPTICAL
+                                </span>
+                                <span id="camFpsTag">30 FPS | 640×480</span>
+                            </div>
+                            <div class="camera-hud-right">
+                                <div class="hud-detection-tag" id="detectionBadge">
+                                    <i class="fas fa-user"></i>
+                                    <span>HUMANS: <strong id="humanCount">0</strong></span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Faded-Edge Camera Feed Stage -->
+                        <div class="camera-feed-stage">
+                            <div class="camera-soft-mask">
+                                <img id="cameraStream" src="" class="video-stream-el" alt="Live Camera Feed"
+                                     style="display:none;" onerror="onCameraError()" onload="onCameraLoad()">
+
+                                <div class="camera-offline-placeholder" id="videoPlaceholder">
+                                    <i class="fas fa-video-slash"></i>
+                                    <span class="offline-title" id="videoOfflineTitle">NETWORK VIDEO UNAVAILABLE</span>
+                                    <span class="offline-sub" id="videoOfflineSub">Waiting for Raspberry Pi Wi-Fi stream; LoRa telemetry remains independent.</span>
+                                    <span class="offline-sub" id="videoLastConnected">Last video: Never</span>
+                                    <button class="btn-panel-toggle" style="margin-top: 8px;" onclick="connectCamera()">
+                                        <i class="fas fa-plug"></i> Reconnect Video
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Control-Room Communication & Failover Status Strip -->
+                    <div class="comm-status-bar" id="commStatusBar">
+                        <div class="comm-bar-left">
+                            <span class="comm-mode-badge mode-disconnected" id="commModeBadge">DISCONNECTED</span>
+                            <span class="comm-item" id="commLoraStatus">LoRa: Offline</span>
+                            <span class="comm-item" id="commVideoStatus">Video: Unavailable</span>
+                        </div>
+                        <div class="comm-bar-right">
+                            <span class="comm-item" id="commLastRx">Last Rx: --</span>
+                            <span class="comm-item" id="commPacketStats">Pkts: 0 | Err: 0</span>
+                            <span class="comm-freshness-chip freshness-missing" id="commFreshnessBadge">MISSING</span>
+                        </div>
+                    </div>
+
+                    <!-- Authoritative SCADA Safety Annunciator Bar -->
+                    <div class="hazard-annunciator state-safe" id="hazardAnnunciator" onclick="toggleAiModal()" title="Click to view full 7-Model Prediction Matrix">
+                        <div class="hazard-left-section">
+                            <div class="hazard-icon-box" id="hazardIcon">
+                                <i class="fas fa-shield-alt"></i>
+                            </div>
+                            <div class="hazard-title-group">
+                                <span class="hazard-pre-title">PRIMARY SAFETY STATUS</span>
+                                <span class="hazard-main-title" id="hazardTitle">SAFE CONDITION</span>
+                            </div>
+                        </div>
+
+                        <div class="hazard-middle-section">
+                            <div class="hazard-reason-line" id="hazardReason">
+                                All statutory thresholds nominal. Multi-gas atmosphere within safe limits.
+                            </div>
+                            <div class="hazard-tags-line">
+                                <span class="hz-metric-chip" id="hazardStatutory">STATUTORY: <strong>MSHA COMPLIANT</strong></span>
+                                <span class="hz-metric-chip" id="hazardConfidence">ML CONF: <strong>99.8%</strong></span>
+                                <span class="hz-metric-chip" id="hazardBuffer">BUFFER: <strong>12/12</strong></span>
+                                <span class="hz-metric-chip" id="hazardFireSource">FIRE: <strong>NORMAL</strong></span>
+                            </div>
+                        </div>
+
+                        <div class="hazard-right-section">
+                            <button class="btn-diagnostics-open" onclick="event.stopPropagation(); toggleAiModal();">
+                                <i class="fas fa-microchip"></i>
+                                <span>Diagnostics</span>
+                            </button>
+                        </div>
+                    </div>
+
+                </section>
+
+                <!-- ---------------------------------------------------- -->
+                <!-- RIGHT COLUMN: GAS SENSORS & ML FORECASTING MATRIX    -->
+                <!-- ---------------------------------------------------- -->
+                <aside class="column-gas">
+
+                    <!-- Instrument 4: Smoke / Hydrocarbon (MQ-2) -->
+                    <div class="gas-instrument-card" id="cardGasMQ2">
+                        <div class="gas-instrument-top">
+                            <div class="gas-label-group">
+                                <span class="gas-title"><i class="fas fa-smog"></i> Smoke &amp; LPG</span>
+                                <span class="gas-sensor-tag">MQ-2 Combustion</span>
+                            </div>
+                            <span class="status-chip normal" id="statusMQ2">SAFE</span>
+                        </div>
+
+                        <div class="gas-primary-display">
+                            <div class="gas-val-box">
+                                <span class="gas-val-num" id="gasConcentration">--</span>
+                                <span class="gas-val-unit">PPM</span>
+                            </div>
+                            <div class="gas-secondary-meta">
+                                <span>Action Limit: 350 PPM</span>
+                            </div>
+                        </div>
+
+                        <div class="segmented-bar-container">
+                            <div class="segmented-track">
+                                <div class="segmented-fill" id="fillMQ2Bar" style="width: 15%;"></div>
+                            </div>
+                            <div class="segmented-bar-labels">
+                                <span>0</span>
+                                <span>Warn: 350</span>
+                                <span>1000 PPM</span>
+                            </div>
+                        </div>
+
+                        <div class="instrument-footer">
+                            <span>Combustion &amp; Smoke Detector</span>
+                            <span>Calibration R0: Calibrated</span>
+                        </div>
+                    </div>
+
+                    <!-- Instrument 5: Carbon Monoxide (MQ-7) with ML Forecast Matrix -->
+                    <div class="gas-instrument-card" id="cardGasMQ7">
+                        <div class="gas-instrument-top">
+                            <div class="gas-label-group">
+                                <span class="gas-title"><i class="fas fa-skull-crossbones"></i> Carbon Monoxide</span>
+                                <span class="gas-sensor-tag">MQ-7 Toxic Gas</span>
+                            </div>
+                            <span class="status-chip normal" id="statusMQ7">SAFE</span>
+                        </div>
+
+                        <div class="gas-primary-display">
+                            <div class="gas-val-box">
+                                <span class="gas-val-num" id="coLevel">--</span>
+                                <span class="gas-val-unit">PPM</span>
+                            </div>
+                            <div class="gas-secondary-meta">
+                                <span>OSHA Limit: 35 / 50 PPM</span>
+                            </div>
+                        </div>
+
+                        <!-- 4-Column Forecast Matrix -->
+                        <div class="forecast-matrix-box">
+                            <div class="forecast-box-header">
+                                <span class="forecast-title">ML Predictive Horizon</span>
+                                <span class="trend-badge trend-stable" id="co_trend">
+                                    <i class="fas fa-minus"></i> STABLE
+                                </span>
+                            </div>
+
+                            <div class="forecast-columns">
+                                <div class="forecast-col col-current">
+                                    <span class="f-head">CURRENT</span>
+                                    <span class="f-val" id="co_current">--</span>
+                                </div>
+                                <div class="forecast-col">
+                                    <span class="f-head">+30 SEC</span>
+                                    <span class="f-val" id="co_30s">--</span>
+                                </div>
+                                <div class="forecast-col">
+                                    <span class="f-head">+60 SEC</span>
+                                    <span class="f-val" id="co_60s">--</span>
+                                </div>
+                                <div class="forecast-col">
+                                    <span class="f-head">+120 SEC</span>
+                                    <span class="f-val" id="co_120s">--</span>
+                                </div>
+                            </div>
+
+                            <div class="ml-warmup-strip" id="co_warmup">
+                                <i class="fas fa-spinner fa-spin"></i> ML BUFFER: INITIALIZING (0/12)
+                            </div>
+                        </div>
+
+                        <div class="instrument-footer">
+                            <span>OSHA 1910.1000 Standards</span>
+                            <span>Model: XGBoost Multi-Step</span>
+                        </div>
+                    </div>
+
+                    <!-- Instrument 6: Methane CH4 (MQ-4) with ML Forecast Matrix -->
+                    <div class="gas-instrument-card" id="cardGasMQ4">
+                        <div class="gas-instrument-top">
+                            <div class="gas-label-group">
+                                <span class="gas-title"><i class="fas fa-fire"></i> Methane (CH₄)</span>
+                                <span class="gas-sensor-tag">MQ-4 Explosive Gas</span>
+                            </div>
+                            <span class="status-chip normal" id="statusMQ4">SAFE</span>
+                        </div>
+
+                        <div class="gas-primary-display">
+                            <div class="gas-val-box">
+                                <span class="gas-val-num" id="methaneLevel">--</span>
+                                <span class="gas-val-unit">PPM</span>
+                                <span style="font-size:12px; font-family:var(--font-mono); color:var(--text-secondary); margin-left:4px;">(<span id="methanePctVal">0.00</span>%)</span>
+                            </div>
+                            <div class="gas-secondary-meta">
+                                <span>MSHA: 1.0% / 1.5%</span>
+                            </div>
+                        </div>
+
+                        <!-- 4-Column Forecast Matrix -->
+                        <div class="forecast-matrix-box">
+                            <div class="forecast-box-header">
+                                <span class="forecast-title">ML Predictive Horizon</span>
+                                <span class="trend-badge trend-stable" id="ch4_trend">
+                                    <i class="fas fa-minus"></i> STABLE
+                                </span>
+                            </div>
+
+                            <div class="forecast-columns">
+                                <div class="forecast-col col-current">
+                                    <span class="f-head">CURRENT</span>
+                                    <span class="f-val" id="ch4_current">--</span>
+                                </div>
+                                <div class="forecast-col">
+                                    <span class="f-head">+30 SEC</span>
+                                    <span class="f-val" id="ch4_30s">--</span>
+                                </div>
+                                <div class="forecast-col">
+                                    <span class="f-head">+60 SEC</span>
+                                    <span class="f-val" id="ch4_60s">--</span>
+                                </div>
+                                <div class="forecast-col">
+                                    <span class="f-head">+120 SEC</span>
+                                    <span class="f-val" id="ch4_120s">--</span>
+                                </div>
+                            </div>
+
+                            <div class="ml-warmup-strip" id="ch4_warmup">
+                                <i class="fas fa-spinner fa-spin"></i> ML BUFFER: INITIALIZING (0/12)
+                            </div>
+                        </div>
+
+                        <div class="instrument-footer">
+                            <span>MSHA § 75.323 Mandate</span>
+                            <span>Model: XGBoost Multi-Step</span>
+                        </div>
+                    </div>
+
+                </aside>
+
+            </section>
+
+            <!-- ===================== LOWER SECTION ===================== -->
+            <section class="lower-row">
+
+                <!-- ---------------------------------------------------- -->
+                <!-- DOWN-LEFT: UNDERGROUND MINE SUBTERRANEAN MAP          -->
+                <!-- ---------------------------------------------------- -->
+                <div class="panel" id="panelMineMap">
+                    <div class="panel-header">
+                        <span class="panel-title">
+                            <i class="fas fa-map-marked-alt"></i> Subterranean Navigation &amp; Wheel Odometry
+                        </span>
+                        <span class="panel-tag">DEAD RECKONING 2D</span>
+                    </div>
+
+                    <div class="panel-body" style="padding:0;">
+                        <div class="map-canvas-container">
+                            <canvas id="mineMapCanvas" class="subterranean-canvas"></canvas>
+
+                            <div class="map-telemetry-hud">
+                                <div class="map-chips-group">
+                                    <span class="telemetry-chip">DIST: <strong id="encDist">0.0</strong> m</span>
+                                    <span class="telemetry-chip">SPEED: <strong id="encSpeed">0.00</strong> m/s</span>
+                                    <span class="telemetry-chip">HEADING: <strong id="encHeading">0</strong>°</span>
+                                    <span class="telemetry-chip">TICKS: L:<strong id="encTicksL">0</strong> R:<strong id="encTicksR">0</strong></span>
+                                </div>
+                                <button class="btn-map-action" onclick="resetMapTrace()" title="Clear and reset dead-reckoning trajectory">
+                                    <i class="fas fa-undo"></i> Reset Path
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ---------------------------------------------------- -->
+                <!-- DOWN-RIGHT: RECTANGULAR LIDAR 2D SLAM MAP            -->
+                <!-- ---------------------------------------------------- -->
+                <div class="panel" id="panelLidar">
+                    <div class="panel-header">
+                        <span class="panel-title">
+                            <i class="fas fa-crosshairs"></i> YDLIDAR X2 — 2D SLAM Range Scanner
+                        </span>
+                        <span class="panel-tag" id="lidarPointsTag">HARDWARE (0 PTS)</span>
+                    </div>
+
+                    <div class="panel-body" style="padding:0;">
+                        <div class="map-canvas-container">
+                            <canvas id="lidarCanvas" class="subterranean-canvas"></canvas>
+
+                            <div class="lidar-hud-overlay">
+                                <div class="lidar-pill" id="lidarStatusTag">CONNECTING...</div>
+                                <div class="lidar-pill">RANGE: 6.0m</div>
+                                <div class="lidar-pill" id="chipMinDist">
+                                    PROXIMITY: <strong id="lidarMinDist">--</strong> m
+                                </div>
+                            </div>
+
+                            <div class="lidar-axis-badge">
+                                FRONT ▲ (Optical Turret) | REAR ▼ (Chassis Motor)
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </section>
+
+        </main>
+
+        <!-- ============================================================ -->
+        <!-- SIDEBAR DRAWER: CONTROLS, SCENARIOS & ALERTS                 -->
+        <!-- ============================================================ -->
+        <div class="sidebar-overlay" id="sidebarBackdrop" onclick="toggleSidebar()"></div>
+
+        <aside class="sidebar-drawer" id="sidebarDrawer">
+            <div class="sidebar-top">
+                <div class="sidebar-heading">
+                    <i class="fas fa-sliders-h"></i>
+                    <span>Command &amp; Operations Panel</span>
+                </div>
+                <button class="btn-sidebar-close" onclick="toggleSidebar()" title="Close Drawer">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+
+            <div class="sidebar-nav-tabs">
+                <button class="sidebar-tab-btn active" id="tabControls" onclick="switchSidebarTab('controls')">
+                    <i class="fas fa-cog"></i> Controls &amp; Simulation
+                </button>
+                <button class="sidebar-tab-btn" id="tabAlerts" onclick="switchSidebarTab('alerts')">
+                    <i class="fas fa-bell"></i> Alerts (<span id="sbAlertCount">0</span>)
+                </button>
+            </div>
+
+            <div class="sidebar-scroll-body">
+
+                <!-- TAB 1: CONTROLS & SIMULATION -->
+                <div id="sbSectionControls" style="display:flex; flex-direction:column; gap:12px;">
+
+                    <!-- Operating Mode -->
+                    <div class="sidebar-section-box">
+                        <span class="box-header-title"><i class="fas fa-exchange-alt"></i> Operating Mode</span>
+                        <div class="mode-toggle-group">
+                            <button class="btn-mode active" id="btnModeSim" onclick="setRoverMode('SIMULATION')">
+                                <i class="fas fa-laptop-code"></i> SIMULATION
+                            </button>
+                            <button class="btn-mode" id="btnModeHw" onclick="setRoverMode('HARDWARE')">
+                                <i class="fas fa-microchip"></i> HARDWARE
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Simulation Scenarios (5-second cycle) -->
+                    <div class="sidebar-section-box">
+                        <span class="box-header-title"><i class="fas fa-vial"></i> Multi-Hazard Scenarios</span>
+                        <div class="scenario-list">
+                            <button class="btn-scenario-item active" id="sc_normal" onclick="setScenario('normal')">
+                                <span><i class="fas fa-check-circle"></i> 1. Normal Atmospheric Baseline</span>
+                                <i class="fas fa-chevron-right"></i>
+                            </button>
+                            <button class="btn-scenario-item" id="sc_rising_methane" onclick="setScenario('rising_methane')">
+                                <span><i class="fas fa-fire"></i> 2. Rising Methane Gas Inflow</span>
+                                <i class="fas fa-chevron-right"></i>
+                            </button>
+                            <button class="btn-scenario-item" id="sc_rising_co" onclick="setScenario('rising_co')">
+                                <span><i class="fas fa-skull"></i> 3. Rising Carbon Monoxide Toxic</span>
+                                <i class="fas fa-chevron-right"></i>
+                            </button>
+                            <button class="btn-scenario-item" id="sc_fire" onclick="setScenario('fire')">
+                                <span><i class="fas fa-burn"></i> 4. Smoldering Conveyor/Coal Fire</span>
+                                <i class="fas fa-chevron-right"></i>
+                            </button>
+                            <button class="btn-scenario-item" id="sc_disconnected" onclick="setScenario('disconnected')">
+                                <span><i class="fas fa-unlink"></i> 5. Disconnected Sensors (N/A)</span>
+                                <i class="fas fa-chevron-right"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Peripheral Actuators -->
+                    <div class="sidebar-section-box">
+                        <span class="box-header-title"><i class="fas fa-power-off"></i> Safety Actuators</span>
+                        <div class="peripheral-grid">
+                            <button class="btn-peripheral" id="btnLight" onclick="togglePeripheral('LIGHT')">
+                                <i class="fas fa-lightbulb"></i>
+                                <span class="p-name">Headlight</span>
+                                <span class="p-status">OFF</span>
+                            </button>
+                            <button class="btn-peripheral" id="btnFan" onclick="togglePeripheral('FAN')">
+                                <i class="fas fa-fan"></i>
+                                <span class="p-name">Exhaust Fan</span>
+                                <span class="p-status">OFF</span>
+                            </button>
+                            <button class="btn-peripheral" id="btnSiren" onclick="togglePeripheral('SIREN')">
+                                <i class="fas fa-bullhorn"></i>
+                                <span class="p-name">Evac Siren</span>
+                                <span class="p-status">OFF</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Camera Gimbal Controls -->
+                    <div class="sidebar-section-box">
+                        <span class="box-header-title"><i class="fas fa-video"></i> Dual-Axis Gimbal</span>
+                        <div class="slider-group">
+                            <div class="slider-row">
+                                <div class="slider-meta">
+                                    <span>Pan Angle (Horizontal)</span>
+                                    <span id="panVal">90°</span>
+                                </div>
+                                <input type="range" min="0" max="180" value="90" class="scada-range" id="panSlider"
+                                       oninput="updateServo('pan', this.value)">
+                            </div>
+                            <div class="slider-row">
+                                <div class="slider-meta">
+                                    <span>Tilt Angle (Vertical)</span>
+                                    <span id="tiltVal">90°</span>
+                                </div>
+                                <input type="range" min="0" max="180" value="90" class="scada-range" id="tiltSlider"
+                                       oninput="updateServo('tilt', this.value)">
+                            </div>
+                        </div>
+                        <div class="gimbal-presets">
+                            <button class="btn-preset-sm" onclick="setGimbalPreset(90, 90)">Center</button>
+                            <button class="btn-preset-sm" onclick="setGimbalPreset(90, 130)">Ground</button>
+                            <button class="btn-preset-sm" onclick="setGimbalPreset(45, 90)">Left 45°</button>
+                            <button class="btn-preset-sm" onclick="setGimbalPreset(135, 90)">Right 45°</button>
+                        </div>
+                    </div>
+
+                    <!-- Ultrasonic Quad Collision Distance Reference -->
+                    <div class="sidebar-section-box">
+                        <span class="box-header-title"><i class="fas fa-satellite-dish"></i> Ultrasonic Bump Sensors</span>
+                        <div class="ultrasonic-grid">
+                            <div class="ultra-cell">
+                                <span class="ultra-label">FRONT:</span>
+                                <span class="ultra-val"><span id="distFront">--</span> cm</span>
+                            </div>
+                            <div class="ultra-cell">
+                                <span class="ultra-label">LEFT:</span>
+                                <span class="ultra-val"><span id="distLeft">--</span> cm</span>
+                            </div>
+                            <div class="ultra-cell">
+                                <span class="ultra-label">RIGHT:</span>
+                                <span class="ultra-val"><span id="distRight">--</span> cm</span>
+                            </div>
+                            <div class="ultra-cell">
+                                <span class="ultra-label">REAR:</span>
+                                <span class="ultra-val"><span id="distRear">--</span> cm</span>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- TAB 2: ACTIVE ALERTS LOG -->
+                <div id="sbSectionAlerts" style="display:none; flex-direction:column; gap:10px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <span class="box-header-title"><i class="fas fa-clipboard-list"></i> Incident Telemetry Log</span>
+                        <button class="btn-map-action" onclick="clearAlerts()"><i class="fas fa-trash"></i> Clear</button>
+                    </div>
+
+                    <div class="alerts-container" id="alertMessages">
+                        <div style="color:var(--text-muted); font-size:11px; text-align:center; padding:16px;">
+                            <i class="fas fa-check-circle" style="color:var(--safe); font-size:20px; margin-bottom:6px; display:block;"></i>
+                            All sensors nominal. No active threshold violations.
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </aside>
+
+        <!-- ============================================================ -->
+        <!-- AI DIAGNOSTIC MODAL (7-Model Prediction Suite Matrix)         -->
+        <!-- ============================================================ -->
+        <div class="modal-overlay" id="aiModal" onclick="closeAiModal(event)">
+            <div class="modal-window" onclick="event.stopPropagation()">
+                <div class="modal-header">
+                    <span class="modal-title"><i class="fas fa-brain"></i> 7-Model Mine Rescue Predictive Suite</span>
+                    <button class="btn-modal-close" onclick="toggleAiModal()"><i class="fas fa-times"></i></button>
+                </div>
+
+                <div class="modal-body">
+                    <div style="display:flex; justify-content:space-between; font-size:11px; font-family:var(--font-mono); color:var(--text-secondary); border-bottom:1px solid var(--border-light); padding-bottom:8px;">
+                        <span>Primary Condition: <strong id="modalAlertName" style="color:var(--cyan);">SAFE</strong></span>
+                        <span>Rolling Buffer: <strong id="modalBufferCount" style="color:var(--text-primary);">12 / 12</strong> (60s)</span>
+                    </div>
+
+                    <!-- Multi-Horizon Forecast Table -->
+                    <table class="diag-table">
+                        <thead>
+                            <tr>
+                                <th>TARGET GAS</th>
+                                <th>+30 SEC</th>
+                                <th>+60 SEC</th>
+                                <th>+120 SEC</th>
+                                <th>STATUTORY LIMIT</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>Methane (CH₄)</td>
+                                <td><strong id="m_ch4_30">--</strong></td>
+                                <td><strong id="m_ch4_60">--</strong></td>
+                                <td><strong id="m_ch4_120">--</strong></td>
+                                <td style="color:var(--warning);">MSHA: 1.0% / 1.5%</td>
+                            </tr>
+                            <tr>
+                                <td>Carbon Monoxide (CO)</td>
+                                <td><strong id="m_co_30">--</strong></td>
+                                <td><strong id="m_co_60">--</strong></td>
+                                <td><strong id="m_co_120">--</strong></td>
+                                <td style="color:var(--danger);">OSHA: 35 / 50 PPM</td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <!-- NIOSH Fire Source Classification -->
+                    <div style="background:var(--bg-secondary); border:1px solid var(--border-color); border-radius:var(--radius-sm); padding:8px 10px; display:flex; flex-direction:column; gap:4px;">
+                        <span style="font-size:10px; font-weight:700; color:var(--warning); text-transform:uppercase;">
+                            <i class="fas fa-fire-alt"></i> NIOSH Fire Source Classifier (Tewarson HRR)
+                        </span>
+                        <div style="display:flex; justify-content:space-between; font-size:11px; font-family:var(--font-mono);">
+                            <span style="color:var(--text-secondary);">Diagnosed Source:</span>
+                            <strong id="m_fire_source" style="color:var(--text-primary);">Normal Baseline</strong>
+                        </div>
+                        <div style="display:flex; justify-content:space-between; font-size:11px; font-family:var(--font-mono);">
+                            <span style="color:var(--text-secondary);">Model Confidence:</span>
+                            <span id="m_fire_conf" style="color:var(--cyan);">100.0%</span>
+                        </div>
+                        <div style="display:flex; justify-content:space-between; font-size:11px; font-family:var(--font-mono);">
+                            <span style="color:var(--text-secondary);">Estimated Thermal HRR:</span>
+                            <strong id="m_hrr_kw" style="color:var(--warning);">0.0 kW</strong>
+                        </div>
+                    </div>
+
+                    <!-- Risk State Probabilities -->
+                    <div style="display:flex; flex-direction:column; gap:6px;">
+                        <span style="font-size:10px; font-weight:700; color:var(--text-muted); text-transform:uppercase;">
+                            Classification Probabilities
+                        </span>
+                        <div class="prob-item">
+                            <span class="prob-name">Safe Condition:</span>
+                            <div class="prob-track"><div class="prob-fill safe" id="probSafe" style="width:100%;"></div></div>
+                            <span class="prob-val" id="probSafeVal">100.0%</span>
+                        </div>
+                        <div class="prob-item">
+                            <span class="prob-name">Warning Risk:</span>
+                            <div class="prob-track"><div class="prob-fill warn" id="probWarning" style="width:0%;"></div></div>
+                            <span class="prob-val" id="probWarningVal">0.0%</span>
+                        </div>
+                        <div class="prob-item">
+                            <span class="prob-name">Danger Level:</span>
+                            <div class="prob-track"><div class="prob-fill danger" id="probDanger" style="width:0%;"></div></div>
+                            <span class="prob-val" id="probDangerVal">0.0%</span>
+                        </div>
+                        <div class="prob-item">
+                            <span class="prob-name">Critical Hazard:</span>
+                            <div class="prob-track"><div class="prob-fill critical" id="probCritical" style="width:0%;"></div></div>
+                            <span class="prob-val" id="probCriticalVal">0.0%</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Hidden compatibility elements to guarantee legacy and test script safety -->
+    <div style="display:none;">
+        <span id="alertBadge"></span>
+        <span id="aiLabel"></span>
+        <span id="aiLabelDisplay"></span>
+        <span id="aiConfidence"></span>
+        <div id="tempBar"></div>
+        <div id="humBar"></div>
+        <div id="gasBar"></div>
+        <div id="coBar"></div>
+        <div id="methaneBar"></div>
+        <div id="cardRisk"></div>
+        <span id="riskSubtext"></span>
+        <span id="detStatusLabel"></span>
+        <div id="centerAiDial"></div>
+        <span id="aiCoreStatus"></span>
+        <span id="aiCoreConf"></span>
+        <span id="fillMQ2"></span>
+        <span id="needleMQ2"></span>
+        <span id="fillMQ7"></span>
+        <span id="needleMQ7"></span>
+        <span id="fillMQ4"></span>
+        <span id="needleMQ4"></span>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+</body>
+</html>

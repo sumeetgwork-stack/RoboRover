@@ -1,0 +1,23 @@
+[Unit]
+Description=RoboRover Raspberry Pi 5 Telemetry, ML Prediction & Wi-Fi Video Service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pi
+WorkingDirectory=/home/pi/RoboRover_Final
+Environment="CONTROL_ROOM_HOST=192.168.4.1"
+Environment="CONTROL_ROOM_PORT=5000"
+Environment="ARDUINO_PORT=/dev/ttyACM0"
+Environment="ARDUINO_BAUD=9600"
+Environment="ROVER_ESP32_PORT=/dev/ttyUSB0"
+Environment="ROVER_ESP32_BAUD=115200"
+Environment="ROVER_PACKET_FORMAT=PI_DATA"
+Environment="ROVER_TX_INTERVAL_S=5.0"
+ExecStart=/home/pi/RoboRover_Final/venv/bin/python3 -m rover.rover_service
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
